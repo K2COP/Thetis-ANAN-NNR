@@ -2560,9 +2560,11 @@ namespace Thetis
             //
 
             //nnr (NR5)
-            comboNNRModel_rx1_SelectedIndexChanged(this, e);
+            comboNNRVoice_rx1_SelectedIndexChanged(this, e);
+            comboNNRCW_rx1_SelectedIndexChanged(this, e);
             nudNNRMaskFloor_rx1_ValueChanged(this, e);
-            comboNNRModel_rx2_SelectedIndexChanged(this, e);
+            comboNNRVoice_rx2_SelectedIndexChanged(this, e);
+            comboNNRCW_rx2_SelectedIndexChanged(this, e);
             nudNNRMaskFloor_rx2_ValueChanged(this, e);
             //
 
@@ -34643,10 +34645,14 @@ namespace Thetis
         #region NNR (NR5) - neural noise reduction, WDSP 2.11
         // The tab is built in code (not the designer) to keep the port self-contained.
         // Control names are what the database stores, so do not rename them.
-        private static readonly string[] _nnr_model_names = { "Voice - Standard", "Voice - Premium", "CW - Standard", "CW - Premium" };
+        // The voice or CW model is chosen automatically from the RX mode (see RadioDSPRX.applyNR5Model);
+        // here the user only picks Standard or Premium for each.
+        private static readonly string[] _nnr_quality_names = { "Standard", "Premium" };
         private TabPage tpDSPNNR;
-        private ComboBoxTS comboNNRModel_rx1;
-        private ComboBoxTS comboNNRModel_rx2;
+        private ComboBoxTS comboNNRVoice_rx1;
+        private ComboBoxTS comboNNRVoice_rx2;
+        private ComboBoxTS comboNNRCW_rx1;
+        private ComboBoxTS comboNNRCW_rx2;
         private NumericUpDownTS nudNNRMaskFloor_rx1;
         private NumericUpDownTS nudNNRMaskFloor_rx2;
 
@@ -34654,40 +34660,54 @@ namespace Thetis
         {
             tpDSPNNR = new TabPage("NNR") { Name = "tpDSPNNR", BackColor = SystemColors.Control };
 
-            GroupBoxTS makeGroup(string title, int x, out ComboBoxTS combo, out NumericUpDownTS nud, string suffix)
+            ComboBoxTS makeCombo(string name, int y)
             {
-                GroupBoxTS g = new GroupBoxTS { Text = title, Location = new Point(x, 8), Size = new Size(235, 110) };
+                ComboBoxTS c = new ComboBoxTS { Name = name, DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(120, y), Size = new Size(100, 21) };
+                c.Items.AddRange(_nnr_quality_names);
+                c.SelectedIndex = 0;
+                return c;
+            }
 
-                LabelTS lblModel = new LabelTS { Text = "Model:", Location = new Point(10, 27), AutoSize = true };
-                combo = new ComboBoxTS { Name = "comboNNRModel_" + suffix, DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(85, 24), Size = new Size(135, 21) };
-                combo.Items.AddRange(_nnr_model_names);
-                combo.SelectedIndex = 0;
+            GroupBoxTS makeGroup(string title, int x, string suffix, out ComboBoxTS voice, out ComboBoxTS cw, out NumericUpDownTS nud)
+            {
+                GroupBoxTS g = new GroupBoxTS { Text = title, Location = new Point(x, 8), Size = new Size(235, 130) };
 
-                LabelTS lblFloor = new LabelTS { Text = "Mask floor (dB):", Location = new Point(10, 62), AutoSize = true };
-                nud = new NumericUpDownTS { Name = "nudNNRMaskFloor_" + suffix, Minimum = -50, Maximum = -10, Increment = 1, DecimalPlaces = 0, Value = -25, Location = new Point(150, 60), Size = new Size(70, 20) };
+                LabelTS lblVoice = new LabelTS { Text = "Voice model:", Location = new Point(10, 27), AutoSize = true };
+                voice = makeCombo("comboNNRVoice_" + suffix, 24);
 
-                g.Controls.Add(lblModel);
-                g.Controls.Add(combo);
+                LabelTS lblCW = new LabelTS { Text = "CW model:", Location = new Point(10, 59), AutoSize = true };
+                cw = makeCombo("comboNNRCW_" + suffix, 56);
+
+                LabelTS lblFloor = new LabelTS { Text = "Mask floor (dB):", Location = new Point(10, 93), AutoSize = true };
+                nud = new NumericUpDownTS { Name = "nudNNRMaskFloor_" + suffix, Minimum = -50, Maximum = -10, Increment = 1, DecimalPlaces = 0, Value = -25, Location = new Point(150, 91), Size = new Size(70, 20) };
+
+                g.Controls.Add(lblVoice);
+                g.Controls.Add(voice);
+                g.Controls.Add(lblCW);
+                g.Controls.Add(cw);
                 g.Controls.Add(lblFloor);
                 g.Controls.Add(nud);
                 return g;
             }
 
-            GroupBoxTS grpRX1 = makeGroup("NNR RX1", 8, out comboNNRModel_rx1, out nudNNRMaskFloor_rx1, "rx1");
-            GroupBoxTS grpRX2 = makeGroup("NNR RX2", 251, out comboNNRModel_rx2, out nudNNRMaskFloor_rx2, "rx2");
+            GroupBoxTS grpRX1 = makeGroup("NNR RX1", 8, "rx1", out comboNNRVoice_rx1, out comboNNRCW_rx1, out nudNNRMaskFloor_rx1);
+            GroupBoxTS grpRX2 = makeGroup("NNR RX2", 251, "rx2", out comboNNRVoice_rx2, out comboNNRCW_rx2, out nudNNRMaskFloor_rx2);
 
-            comboNNRModel_rx1.SelectedIndexChanged += comboNNRModel_rx1_SelectedIndexChanged;
-            comboNNRModel_rx2.SelectedIndexChanged += comboNNRModel_rx2_SelectedIndexChanged;
+            comboNNRVoice_rx1.SelectedIndexChanged += comboNNRVoice_rx1_SelectedIndexChanged;
+            comboNNRVoice_rx2.SelectedIndexChanged += comboNNRVoice_rx2_SelectedIndexChanged;
+            comboNNRCW_rx1.SelectedIndexChanged += comboNNRCW_rx1_SelectedIndexChanged;
+            comboNNRCW_rx2.SelectedIndexChanged += comboNNRCW_rx2_SelectedIndexChanged;
             nudNNRMaskFloor_rx1.ValueChanged += nudNNRMaskFloor_rx1_ValueChanged;
             nudNNRMaskFloor_rx2.ValueChanged += nudNNRMaskFloor_rx2_ValueChanged;
 
             LabelTS lblInfo = new LabelTS
             {
-                Location = new Point(8, 128),
-                Size = new Size(478, 90),
+                Location = new Point(8, 148),
+                Size = new Size(478, 100),
                 Text = "NNR (NR5) is the WDSP 2.11 neural noise reduction by NR0V.\n" +
-                       "Select it from the DSP menu, the NR button, CAT ZZNE5/ZZNF5 or MIDI.\n\n" +
-                       "Use a Voice model for SSB/AM and a CW model for CW. Premium models need much more CPU.\n" +
+                       "Turn it on with the NR button (cycle to NNR), the DSP menu, CAT ZZNE5/ZZNF5 or MIDI.\n\n" +
+                       "The model follows the mode automatically: CW model in CWL/CWU, Voice model in all other modes.\n" +
+                       "Premium sounds better but needs much more CPU than Standard.\n" +
                        "A lower mask floor removes more noise; a higher floor lets more through and sounds more natural.\n" +
                        "While NNR runs in SSB/CW/DIG, the RX EQ and any pre-AGC noise reduction are bypassed."
             };
@@ -34700,19 +34720,33 @@ namespace Thetis
             tcDSP.TabPages.Add(tpDSPNNR);
         }
 
-        private void comboNNRModel_rx1_SelectedIndexChanged(object sender, EventArgs e)
+        private void comboNNRVoice_rx1_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (initializing) return;
-            int model = Math.Max(0, comboNNRModel_rx1.SelectedIndex);
-            console.radio.GetDSPRX(0, 0).RXANR5Model = model;
-            console.radio.GetDSPRX(0, 1).RXANR5Model = model;
+            int premium = comboNNRVoice_rx1.SelectedIndex == 1 ? 1 : 0;
+            console.radio.GetDSPRX(0, 0).RXANR5VoicePremium = premium;
+            console.radio.GetDSPRX(0, 1).RXANR5VoicePremium = premium;
         }
-        private void comboNNRModel_rx2_SelectedIndexChanged(object sender, EventArgs e)
+        private void comboNNRVoice_rx2_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (initializing) return;
-            int model = Math.Max(0, comboNNRModel_rx2.SelectedIndex);
-            console.radio.GetDSPRX(1, 0).RXANR5Model = model;
-            console.radio.GetDSPRX(1, 1).RXANR5Model = model;
+            int premium = comboNNRVoice_rx2.SelectedIndex == 1 ? 1 : 0;
+            console.radio.GetDSPRX(1, 0).RXANR5VoicePremium = premium;
+            console.radio.GetDSPRX(1, 1).RXANR5VoicePremium = premium;
+        }
+        private void comboNNRCW_rx1_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (initializing) return;
+            int premium = comboNNRCW_rx1.SelectedIndex == 1 ? 1 : 0;
+            console.radio.GetDSPRX(0, 0).RXANR5CWPremium = premium;
+            console.radio.GetDSPRX(0, 1).RXANR5CWPremium = premium;
+        }
+        private void comboNNRCW_rx2_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (initializing) return;
+            int premium = comboNNRCW_rx2.SelectedIndex == 1 ? 1 : 0;
+            console.radio.GetDSPRX(1, 0).RXANR5CWPremium = premium;
+            console.radio.GetDSPRX(1, 1).RXANR5CWPremium = premium;
         }
         private void nudNNRMaskFloor_rx1_ValueChanged(object sender, EventArgs e)
         {
@@ -34731,19 +34765,6 @@ namespace Thetis
         {
             ShowSetupTab(SetupTab.NR_Tab); // shows the form and selects the DSP tab
             tcDSP.SelectedTab = tpDSPNNR;
-        }
-
-        // used by console/cat/midi to read or set the NNR model (0..3) for an rx (1 or 2)
-        public int GetNNRModel(int rx)
-        {
-            ComboBoxTS c = rx == 2 ? comboNNRModel_rx2 : comboNNRModel_rx1;
-            return Math.Max(0, c.SelectedIndex);
-        }
-        public void SetNNRModel(int rx, int model)
-        {
-            if (model < 0 || model > 3) return;
-            ComboBoxTS c = rx == 2 ? comboNNRModel_rx2 : comboNNRModel_rx1;
-            c.SelectedIndex = model;
         }
         #endregion
 
