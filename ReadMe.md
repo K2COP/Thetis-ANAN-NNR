@@ -6,7 +6,7 @@ Based on the official Thetis **v2.10.3.15**.
 
 > **Have a Hermes Lite 2?** This is not the one for you. Use **[Thetis HL2 NNR](https://github.com/K2COP/OpenHPSDR-Thetis)** instead. It's built on mi0bot's Thetis, which is the version that supports the HL2.
 
-➡️ **[Download from the Releases page](../../releases/latest)**
+➡️ **[Download from the Releases page](../../releases)**
 
 - **Installer (recommended):** `Thetis-NNR-ANAN-v2.10.3.15-x64.msi`
 - **Portable zip (try it without installing):** `Thetis-NNR-ANAN-v2.10.3.15-x64.zip`. See [Try it without installing](#try-it-without-installing-portable-zip).
@@ -66,7 +66,7 @@ Backups live in `%APPDATA%\OpenHPSDR\Thetis-x64\DB\` and can be restored from th
 
 ## Installing
 
-1. Download `Thetis-NNR-ANAN-v2.10.3.15-x64.msi` from the [Releases page](../../releases/latest).
+1. Download `Thetis-NNR-ANAN-v2.10.3.15-x64.msi` from the [Releases page](../../releases).
 2. Double-click it. Windows SmartScreen will warn you because the installer isn't code-signed: click **More info → Run anyway**.
 3. Follow the installer. It needs Windows 10/11 64-bit with .NET Framework 4.8, which Windows already includes. The Visual C++ runtime is **included** in the installer, so there's nothing else to install.
 
