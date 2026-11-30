@@ -8,7 +8,20 @@ Based on the official Thetis **v2.10.3.15**.
 
 ➡️ **[Download from the Releases page](../../releases/latest)**
 
-> **Status:** the first release will be published after on-air testing on an ANAN. Until then, test builds are on the [Actions page](../../actions) (open the latest green run and download **Thetis-ANAN-NNR-Installer** or **Thetis-ANAN-NNR-x64-Release**; you need to be logged in to GitHub).
+- **Installer (recommended):** `Thetis-NNR-ANAN-v2.10.3.15-x64.msi`
+- **Portable zip (try it without installing):** `Thetis-NNR-ANAN-v2.10.3.15-x64.zip`. See [Try it without installing](#try-it-without-installing-portable-zip).
+
+> **⚠️ Untested on ANAN hardware — use at your own risk.**
+> This build has not yet been tested on air with an ANAN radio. I'll test it as soon as my ANAN is set up, and remove this notice then.
+>
+> **Why we expect it to work:**
+> - **The NNR code is already in use on air.** It's the same code as [Thetis HL2 NNR](https://github.com/K2COP/OpenHPSDR-Thetis), which has been working on a Hermes Lite 2 since November 2026. The added lines were checked to match the HL2 build line for line.
+> - **The base code is nearly identical.** The WDSP noise-reduction library in Richie's Thetis and in mi0bot's HL2 version differ in only two minor files, neither of them used by NNR.
+> - **It compiles cleanly.** The automated build finishes with no errors.
+> - **NNR only touches received audio.** It doesn't change transmit, PureSignal, power output or how Thetis talks to the radio, and when NNR is off the receive path is exactly as in Richie's Thetis.
+> - **It installs alongside your current Thetis** with its own folder and settings database, so it can't change your existing setup. Uninstalling removes it cleanly.
+>
+> **Not yet checked on an ANAN:** NNR's CPU load on your PC, and the NR button on the Andromeda / G2 front panel. If you try it, please report what you find in [Issues](../../issues).
 
 ---
 
@@ -53,7 +66,7 @@ Backups live in `%APPDATA%\OpenHPSDR\Thetis-x64\DB\` and can be restored from th
 
 ## Installing
 
-1. Download `Thetis-NNR-ANAN-v2.10.3.15-x64.msi`.
+1. Download `Thetis-NNR-ANAN-v2.10.3.15-x64.msi` from the [Releases page](../../releases/latest).
 2. Double-click it. Windows SmartScreen will warn you because the installer isn't code-signed: click **More info → Run anyway**.
 3. Follow the installer. It needs Windows 10/11 64-bit with .NET Framework 4.8, which Windows already includes. The Visual C++ runtime is **included** in the installer, so there's nothing else to install.
 
@@ -65,7 +78,7 @@ To uninstall, go to **Settings → Apps → Thetis ANAN NNR**. Your databases ar
 
 ## Try it without installing (portable zip)
 
-If you'd rather not run an installer, download the zip instead. It's the same program as the MSI, just not installed.
+If you'd rather not run an installer, download `Thetis-NNR-ANAN-v2.10.3.15-x64.zip` instead. It's the same program as the MSI, just not installed. Full steps are in `README-FIRST.txt` inside the zip. In short:
 
 1. **Back up your database** in your current Thetis (see above).
 2. **Unblock the zip before extracting it:** right-click the zip → **Properties** → tick **Unblock** (if shown) → OK. Otherwise Windows may block the DLLs.
@@ -73,7 +86,7 @@ If you'd rather not run an installer, download the zip instead. It's the same pr
 4. **Install the Microsoft VC++ x64 runtime** from [aka.ms/vs/17/release/vc_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe), unless a Thetis installer has been run on this PC before. Without it, Thetis stops at startup with a `channelmaster.dll` error.
 5. **Make a shortcut:** right-click `Thetis.exe` → **Send to → Desktop (create shortcut)**. In the shortcut's **Properties → Target**, add ` -dbid:ANAN-NNR` after the closing quote:
    ```
-   "C:\Thetis-ANAN-NNR\Thetis.exe" -dbid:ANAN-NNR
+   "C:\Thetis-ANAN-NNR\Thetis-NNR-ANAN-v2.10.3.15\Thetis.exe" -dbid:ANAN-NNR
    ```
    This is the same database the installer's shortcut uses, so your settings carry over if you install the MSI later.
 6. **Allow the Windows Firewall prompt** on first run (at least Private networks). Thetis needs it to find the radio. The installer adds these rules itself; the zip can't.
