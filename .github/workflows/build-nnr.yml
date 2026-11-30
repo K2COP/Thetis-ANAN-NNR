@@ -1,0 +1,126 @@
+name: Build Thetis ANAN (NNR)
+
+on:
+  push:
+    branches: [ nnr-anan ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Set up NuGet
+        uses: NuGet/setup-nuget@v2
+
+      # The solution targets the VS2026 C++ toolset (v145). Use it if the runner has it,
+      # otherwise fall back to the newest one installed (v143 = VS2022).
+      - name: Pick C++ toolset
+        id: toolset
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $vsver = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationVersion
+          Write-Host "Visual Studio: $vs ($vsver)"
+          $major = [int]($vsver.Split('.')[0])
+          if ($major -ge 18) { $pick = 'v145' } elseif ($major -eq 17) { $pick = 'v143' } else { throw "Visual Studio $vsver is too old" }
+          Write-Host "Using toolset $pick"
+          "toolset=$pick" >> $env:GITHUB_OUTPUT
+
+      - name: Restore NuGet packages
+        working-directory: Project Files/Source
+        run: nuget restore Thetis_VS2026.sln
+
+      - name: Build (Release x64)
+        working-directory: Project Files/Source
+        run: >
+          msbuild Thetis_VS2026.sln
+          /p:Configuration=Release
+          /p:Platform=x64
+          /p:PlatformToolset=${{ steps.toolset.outputs.toolset }}
+          /m
+          /v:minimal
+          /fl "/flp:logfile=build.log;verbosity=normal"
+
+      # MSI installer (the WiX v3 project from Thetis, renamed so it installs alongside the official Thetis).
+      # Use WiX v3 from the runner if present, otherwise fetch the 3.14 binaries.
+      - name: Get WiX v3
+        id: wix
+        shell: pwsh
+        run: |
+          # Installed WiX keeps candle.exe in $env:WIX\bin and wix.targets / WixTasks.dll under
+          # MSBuild\Microsoft\WiX\v3.x; the binaries zip has them all in one folder.
+          $roots = @()
+          if ($env:WIX) { $roots += $env:WIX }
+          $roots += "${env:ProgramFiles(x86)}\MSBuild\Microsoft\WiX"
+          function Find($name) {
+            foreach ($r in $roots) {
+              if (Test-Path $r) {
+                $f = Get-ChildItem $r -Recurse -Filter $name -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($f) { return $f.FullName }
+              }
+            }
+          }
+          $candle = Find 'candle.exe'; $targets = Find 'wix.targets'; $tasks = Find 'WixTasks.dll'
+          if (-not ($candle -and $targets -and $tasks)) {
+            $dir = Join-Path $env:RUNNER_TEMP 'wix314'
+            Invoke-WebRequest -Uri 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -OutFile "$env:RUNNER_TEMP\wix.zip"
+            Expand-Archive "$env:RUNNER_TEMP\wix.zip" -DestinationPath $dir -Force
+            $roots = @($dir)
+            $candle = Find 'candle.exe'; $targets = Find 'wix.targets'; $tasks = Find 'WixTasks.dll'
+          }
+          if (-not ($candle -and $targets -and $tasks)) { throw "WiX v3 not found (candle=$candle targets=$targets tasks=$tasks)" }
+          $bin = Split-Path $candle -Parent
+          Write-Host "candle:  $candle"; Write-Host "targets: $targets"; Write-Host "tasks:   $tasks"
+          "bin=$bin" >> $env:GITHUB_OUTPUT
+          "targets=$targets" >> $env:GITHUB_OUTPUT
+          "tasks=$tasks" >> $env:GITHUB_OUTPUT
+
+      - name: Build installer (MSI)
+        working-directory: Project Files/Source/Thetis-Installer
+        run: >
+          msbuild Thetis-Installer.wixproj
+          /p:Configuration=Release
+          /p:Platform=x64
+          "/p:WixToolPath=${{ steps.wix.outputs.bin }}\\"
+          "/p:WixTargetsPath=${{ steps.wix.outputs.targets }}"
+          "/p:WixTasksPath=${{ steps.wix.outputs.tasks }}"
+          "/p:WixExtDir=${{ steps.wix.outputs.bin }}"
+          /v:minimal
+          /fl "/flp:logfile=../installer.log;verbosity=normal"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thetis-ANAN-NNR-Installer
+          path: Project Files/bin/Installers/*.msi
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            Project Files/Source/build.log
+            Project Files/Source/installer.log
+          if-no-files-found: ignore
+
+      - name: Upload Thetis build
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thetis-ANAN-NNR-x64-Release
+          path: |
+            Project Files/bin/x64/Release/
+            !Project Files/bin/x64/Release/**/*.pdb
+          if-no-files-found: error

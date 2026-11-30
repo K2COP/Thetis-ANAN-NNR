@@ -8,9 +8,13 @@
 <!-- 32-bit / 64-bit variables -->
 <?if $(var.Platform) = x64 ?>
 <?define Win64 = "yes" ?>
-<?define UpgradeCode = "DEC025E2-4B27-425D-8EFE-AD6F5F780D52"?>
-<?define ProductName = "Thetis (64-bit)" ?>
-<?define ThetisName = "Thetis-x64"?>
+<!-- NNR build (K2COP): own UpgradeCode, product name, folder, shortcut and database id so it
+     installs next to the official Thetis (and the HL2 NNR build) instead of replacing them. -->
+<?define UpgradeCode = "AB3E2D45-C460-4CA6-A6E1-C5AFB4AB22C4"?>
+<?define ProductName = "Thetis ANAN NNR (64-bit)" ?>
+<?define ThetisName = "Thetis-ANAN-NNR"?>
+<?define InstallFolderName = "Thetis-ANAN-NNR" ?>
+<?define Dbid = "-dbid:ANAN-NNR" ?>
 <?define VC145 = "Microsoft_VC145_CRT_x64.msm" ?>
 <?define PlatformProgramFilesFolder = "ProgramFiles64Folder" ?>
 <?define FilesPath = "..\..\Bin\$(var.Platform)\$(var.Configuration)\" ?>
@@ -19,6 +23,8 @@
 <?define UpgradeCode = "CE4756C9-3CA7-4A55-8980-7F0A920890DE"?>
 <?define ProductName = "Thetis (32-bit)" ?>
 <?define ThetisName = "Thetis"?>
+<?define InstallFolderName = "Thetis" ?>
+<?define Dbid = "" ?>
 <?define VC145 = "Microsoft_VC145_CRT_x86.msm" ?>
 <?define PlatformProgramFilesFolder = "ProgramFilesFolder" ?>
 <?define FilesPath = "..\..\Bin\$(var.Platform)\$(var.Configuration)\" ?>
@@ -118,7 +124,7 @@
 
       <Directory Id="$(var.PlatformProgramFilesFolder)">
         <Directory Id="HPSDRFolder" Name="OpenHPSDR">
-          <Directory Id="INSTALLFOLDER" Name="Thetis">
+          <Directory Id="INSTALLFOLDER" Name="$(var.InstallFolderName)">
 		  </Directory>
         </Directory>
       </Directory>
@@ -138,11 +144,12 @@
 
   <Fragment>
     <DirectoryRef Id="DesktopFolder">
-      <Component Id="DesktopShortcut" Guid="6A395378-66D6-4986-97C6-8CF9423A066C">       
+      <Component Id="DesktopShortcut" Guid="1C744D4E-BDB9-4690-9B73-AF8871F9A509">       
         <Shortcut Id="ProgramDesktopShortcut"
                   Name="$(var.ThetisName)"
                   Description="Run Thetis"
                   Target="[INSTALLFOLDER]Thetis.exe"
+                  Arguments="$(var.Dbid)"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKLM" Key="Software\OpenHPSDR\$(var.ThetisName)"
                 Name="desktopShortcut" Type="integer" Value="1" KeyPath="yes" />
@@ -156,6 +163,7 @@
                   Name="$(var.ThetisName)"
                   Description="Run Thetis"
                   Target="[INSTALLFOLDER]Thetis.exe"
+                  Arguments="$(var.Dbid)"
                   WorkingDirectory="INSTALLFOLDER"
                   />
         <RemoveFolder Id="RemoveShortcutsDir" On="uninstall" />
