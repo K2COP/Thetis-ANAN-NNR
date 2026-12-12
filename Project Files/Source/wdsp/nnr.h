@@ -67,6 +67,8 @@ extern int getNNRTrainingBand (NNR a, double* band_low, double* band_high);
 
 extern void setNNRbypassRun(int channel);
 
+extern void setNNRcmode (int channel);	// Thetis port: binaural fix, see nnr.c
+
 
 // RXA Properties
 

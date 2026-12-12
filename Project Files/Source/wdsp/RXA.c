@@ -691,6 +691,7 @@ void xrxa (int channel)
 		xsbnr (rxa[channel].sbnr.p, 0);	// NR3 + NR4 support (nr4)
 	}
 	xnnrbypout (rxa[channel].nnrbypass.p);			// NNR support (WDSP 2.11)
+	setNNRcmode (channel);							// NNR binaural fix - Q = I unless bp1 rebuilds Q
 	xnnr (rxa[channel].nnr.p, 0);					// NNR support (WDSP 2.11)
 	xbandpass (rxa[channel].bp1.p, 0);
 	xcbl(rxa[channel].cbl.p, 0);	// [2.10.3.13]MW0LGE carrier removal before AGC

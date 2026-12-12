@@ -763,6 +763,23 @@ void setNNRbypassRun (int channel)
 	RXAbp1Set (channel);
 }
 
+// Thetis port: binaural fix.  NNR's output is real; with cmode 1 it is in I with Q = 0.
+//    The single-sided (SSB/CW/DIG) bp1 rebuilds Q when it runs after NNR, as it does
+//    for NR1-NR4.  When nothing rebuilds Q - the Voice models carry no training band,
+//    so in SSB the bypass is off, NNR runs post-AGC and bp1 is off - binaural
+//    (I -> left, Q -> right) left the right ear silent.  In that case, copy the audio
+//    into Q as well (cmode 0).  Called once per block from xrxa(), because bp1's run and
+//    position are changed from many places (each NR, AMD, SNBA, their position setters).
+void setNNRcmode (int channel)
+{
+	NNR a = rxa[channel].nnr.p;
+	BANDPASS bp = rxa[channel].bp1.p;
+	int q_rebuilt = bp->run
+		&& bp->position >= a->position
+		&& (bp->f_low >= 0.0 || bp->f_high <= 0.0);	// single-sided passband
+	a->cmode = q_rebuilt ? 1 : 0;
+}
+
 /********************************************************************************************************
 *																										*
 *											RXA Properties												*
@@ -825,6 +842,7 @@ GetRXANNRModel (int channel)
 
 // 'cmode == 0' returns audio in both I and Q.
 // 'cmode != 0' returns audio in I and '0.0' in Q.
+// Thetis port: overridden every block by setNNRcmode() (binaural fix).
 PORT void
 SetRXANNRcmode (int channel, int cmode)
 {
