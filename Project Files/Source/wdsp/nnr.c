@@ -125,7 +125,19 @@ typedef struct _nnr
 
 	int nunder;
 	int nover;
+
+	BANDPASS qbp;		// Thetis port: binaural - rebuilds Q from NNR's real output; see setNNRcmode()
 } nnr, * NNR;
+
+#define NNR_QBP_NC(size)	((size) > 2048 ? (size) : 2048)
+
+static BANDPASS nnr_create_qbp (NNR a, double f_low, double f_high)
+{
+	// single-sided complex bandpass with gain 2: real input -> analytic output (I = audio, Q = its
+	//    90-degree-shifted copy), the same filter type and gain that bp1 applies after NR1-NR4.
+	return create_bandpass (0, 0, a->size, NNR_QBP_NC (a->size), 0, a->out_buff, a->out_buff,
+		f_low, f_high, a->rate, 1, 2.0);
+}
 
 static double nnr_i0 (double x)
 {
@@ -572,11 +584,13 @@ NNR create_nnr
 	a->lookahead  = 0;
 
 	calc_nnr (a);
+	a->qbp = nnr_create_qbp (a, 150.0, 2850.0);	// Thetis port: freqs follow bp1, see setNNRcmode()
 	return a;
 }
 
 void destroy_nnr (NNR a)
 {
+	destroy_bandpass (a->qbp);						// Thetis port
 	decalc_nnr (a);
 	_aligned_free (a);
 }
@@ -584,6 +598,7 @@ void destroy_nnr (NNR a)
 void flush_nnr (NNR a)
 {
 	nnr_reset_state (a);
+	flush_bandpass (a->qbp);						// Thetis port
 }
 
 void xnnr (NNR a, int pos)
@@ -603,6 +618,9 @@ void xnnr (NNR a, int pos)
 			a->out_buff[2 * i + 1] = (a->cmode == 0) ? y : 0.0;
 		}
 
+		if (a->qbp->run)							// Thetis port: binaural - rebuild Q
+			xbandpass (a->qbp, 0);
+
 		if (a->nunder || a->nover)
 		{
 			dprintf ("nnr: FIFO under=%d over=%d count=%d size=%d\n",
@@ -619,6 +637,7 @@ void setBuffers_nnr (NNR a, double* in, double* out)
 {
 	a->in_buff  = in;
 	a->out_buff = out;
+	setBuffers_bandpass (a->qbp, out, out);			// Thetis port
 }
 
 void setSamplerate_nnr (NNR a, int rate)
@@ -628,15 +647,19 @@ void setSamplerate_nnr (NNR a, int rate)
 	a->rate = rate;
 	calc_nnr (a);
 	setModel_nnr (a, keep);
+	setSamplerate_bandpass (a->qbp, rate);			// Thetis port
 }
 
 void setSize_nnr (NNR a, int size)
 {
 	int keep = a->model;
+	double f_low = a->qbp->f_low, f_high = a->qbp->f_high;
 	decalc_nnr (a);
 	a->size = size;
 	calc_nnr (a);
 	setModel_nnr (a, keep);
+	destroy_bandpass (a->qbp);						// Thetis port: recreate, since nc must be >= size
+	a->qbp = nnr_create_qbp (a, f_low, f_high);
 }
 
 #define NNR_ALL_MODELS(a, call)                                            \
@@ -763,21 +786,44 @@ void setNNRbypassRun (int channel)
 	RXAbp1Set (channel);
 }
 
-// Thetis port: binaural fix.  NNR's output is real; with cmode 1 it is in I with Q = 0.
-//    The single-sided (SSB/CW/DIG) bp1 rebuilds Q when it runs after NNR, as it does
-//    for NR1-NR4.  When nothing rebuilds Q - the Voice models carry no training band,
-//    so in SSB the bypass is off, NNR runs post-AGC and bp1 is off - binaural
-//    (I -> left, Q -> right) left the right ear silent.  In that case, copy the audio
-//    into Q as well (cmode 0).  Called once per block from xrxa(), because bp1's run and
-//    position are changed from many places (each NR, AMD, SNBA, their position setters).
+// Thetis port: binaural fix.  NNR's output is real: with cmode 1 it is in I with Q = 0.
+//    Binaural sends I to the left ear and Q to the right, and needs Q to be the
+//    90-degree-shifted copy of I.  After NR1-NR4 the single-sided (SSB/CW/DIG) bp1
+//    rebuilds that Q.  For NNR it often does not: the Voice models carry no training
+//    band, so in SSB the bypass is off, NNR runs post-AGC and bp1 is off.  Then:
+//      - binaural on in SSB/CW/DIG: NNR's own single-sided bandpass (qbp, same filter
+//        type, passband and gain as bp1) rebuilds Q right after NNR - true binaural;
+//      - otherwise (binaural off, or AM/FM/DSB/...): copy the audio into Q (cmode 0),
+//        so nothing downstream sees a dead Q.  With binaural off Q is not heard.
+//    Called once per block from xrxa(), because bp1's run and position are changed from
+//    many places (each NR, AMD, SNBA, their position setters).
 void setNNRcmode (int channel)
 {
 	NNR a = rxa[channel].nnr.p;
 	BANDPASS bp = rxa[channel].bp1.p;
-	int q_rebuilt = bp->run
-		&& bp->position >= a->position
-		&& (bp->f_low >= 0.0 || bp->f_high <= 0.0);	// single-sided passband
-	a->cmode = q_rebuilt ? 1 : 0;
+	int single_sided = (bp->f_low >= 0.0 || bp->f_high <= 0.0);
+	int q_rebuilt = bp->run && bp->position >= a->position && single_sided;
+	int sideband_mode = 0;
+	int want_qbp;
+	switch (rxa[channel].mode)
+	{
+		case RXA_LSB: case RXA_USB:
+		case RXA_CWL: case RXA_CWU:
+		case RXA_DIGL: case RXA_DIGU:
+			sideband_mode = 1;
+			break;
+	}
+	want_qbp = a->run && !q_rebuilt && sideband_mode && single_sided
+		&& rxa[channel].panel.p->copy != 1;			// copy == 1: binaural off, Q not heard
+	if (want_qbp)
+	{
+		CalcBandpassFilter (a->qbp, bp->f_low, bp->f_high, 2.0);	// recalcs only on change
+		if (!a->qbp->run) flush_bandpass (a->qbp);
+		a->cmode = 1;
+	}
+	else
+		a->cmode = q_rebuilt ? 1 : 0;
+	a->qbp->run = want_qbp;
 }
 
 /********************************************************************************************************
